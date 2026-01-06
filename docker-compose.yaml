@@ -1,0 +1,100 @@
+services:
+  clickhouse-keeper-01:
+    image: "clickhouse/clickhouse-keeper:${CHKVER:-latest-alpine}"
+    container_name: clickhouse-keeper-01
+    hostname: clickhouse-keeper-01
+    volumes:
+      - ./fs/volumes/clickhouse-keeper-01/etc/clickhouse-keeper/keeper_config.xml:/etc/clickhouse-keeper/keeper_config.xml
+      - keeper_01_data:/var/lib/clickhouse/coordination
+    ports:
+      - "9182:9181"
+    networks:
+      - clickhouse-superset
+
+  clickhouse-keeper-02:
+    image: "clickhouse/clickhouse-keeper:${CHKVER:-latest-alpine}"
+    container_name: clickhouse-keeper-02
+    hostname: clickhouse-keeper-02
+    volumes:
+      - ./fs/volumes/clickhouse-keeper-02/etc/clickhouse-keeper/keeper_config.xml:/etc/clickhouse-keeper/keeper_config.xml
+      - keeper_02_data:/var/lib/clickhouse/coordination
+    ports:
+      - "9183:9181"
+    networks:
+      - clickhouse-superset
+
+  clickhouse-keeper-03:
+    image: "clickhouse/clickhouse-keeper:${CHKVER:-latest-alpine}"
+    container_name: clickhouse-keeper-03
+    hostname: clickhouse-keeper-03
+    volumes:
+      - ./fs/volumes/clickhouse-keeper-03/etc/clickhouse-keeper/keeper_config.xml:/etc/clickhouse-keeper/keeper_config.xml
+      - keeper_03_data:/var/lib/clickhouse/coordination
+    ports:
+      - "9184:9181"
+    networks:
+      - clickhouse-superset
+
+  clickhouse-01:
+    image: "clickhouse/clickhouse-server:${CHVER:-latest}"
+    container_name: clickhouse-01
+    hostname: clickhouse-01
+    volumes:
+      - ./fs/volumes/clickhouse-01/etc/clickhouse-server/config.d/config.xml:/etc/clickhouse-server/config.d/config.xml
+      - ./fs/volumes/clickhouse-01/etc/clickhouse-server/users.d/users.xml:/etc/clickhouse-server/users.d/users.xml
+      - clickhouse_01_data:/var/lib/clickhouse
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    depends_on:
+      - clickhouse-keeper-01
+      - clickhouse-keeper-02
+      - clickhouse-keeper-03
+    networks:
+      - clickhouse-superset
+
+  clickhouse-02:
+    image: "clickhouse/clickhouse-server:${CHVER:-latest}"
+    container_name: clickhouse-02
+    hostname: clickhouse-02
+    volumes:
+      - ./fs/volumes/clickhouse-02/etc/clickhouse-server/config.d/config.xml:/etc/clickhouse-server/config.d/config.xml
+      - ./fs/volumes/clickhouse-02/etc/clickhouse-server/users.d/users.xml:/etc/clickhouse-server/users.d/users.xml
+      - clickhouse_02_data:/var/lib/clickhouse
+    ports:
+      - "8124:8123"
+      - "9001:9000"
+    depends_on:
+      - clickhouse-keeper-01
+      - clickhouse-keeper-02
+      - clickhouse-keeper-03
+    networks:
+      - clickhouse-superset
+
+  clickhouse-superset:
+    image: apache/superset:latest
+    container_name: clickhouse-superset
+    environment:
+      SUPERSET_ENV: production
+      SUPERSET_LOAD_EXAMPLES: "no"
+      SUPERSET_SECRET_KEY: "your-secret-key"
+      DATABASE_URL: "clickhouse://default:@clickhouse-01:9000/default"
+    ports:
+      - "8088:8088"
+    depends_on:
+      - clickhouse-01
+      - clickhouse-02
+    networks:
+      - clickhouse-superset
+
+networks:
+  clickhouse-superset:
+    name: clickhouse-superset
+    driver: bridge
+
+volumes:
+  clickhouse_01_data:
+  clickhouse_02_data:
+  keeper_01_data:
+  keeper_02_data:
+  keeper_03_data:
